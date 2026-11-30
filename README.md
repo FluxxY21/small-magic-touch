@@ -50,6 +50,32 @@ For manual hosting, publish the contents of `dist/`; the build uses relative pat
 Preserve LICENSE.txt, LICENCE-NOTES.md, the library notices, and asset credits in that folder.
 This permission applies to this MIT release and these changes, not later Patch-licensed upstream code.
 
+## Language and graphics
+
+Use the **中文 / English** button to switch language during loading or play. The interface, spell names,
+controls, loading messages, help and graphics settings support Simplified Chinese and English. Your choice is saved.
+
+Open **Graphics / 画面** for Low, Medium and High presets or individual controls. Changing a detail creates a Custom preset.
+Settings apply immediately and persist across visits. Opening graphics while playing pauses the game.
+
+| Setting | Low | Medium | High |
+| --- | --- | --- | --- |
+| Render scale | 100% native | 100% native | 100% native |
+| Frame-rate limit | 60 FPS | 60 FPS | 60 FPS |
+| Grass / flower density | 20% | 50% | 100% |
+| Shadow map | Off | 1024 | 4096 |
+| MSAA | Off | 2× | 4× |
+| Sun rays | Off | On | On |
+| Bloom | Off | Off | On |
+
+Custom controls include grass and flower density from 0–100%, shadows off or 512/1024/2048/4096,
+MSAA off/2×/4×, and separate sun-ray and bloom toggles. Touch devices start on Low; other devices start on High.
+**No adaptive resolution:** the game uses the browser's full device pixel ratio for every preset.
+60 FPS is the render limit, not a performance guarantee. Gameplay and destruction rules are preserved.
+
+Run `npm run test:options` to check language switching, custom settings persistence, vegetation density and
+60 FPS scheduling on simulated 30–240 Hz displays. Build and DOM checks do not replace a physical GPU playthrough.
+
 ## Playing
 
 The duel:

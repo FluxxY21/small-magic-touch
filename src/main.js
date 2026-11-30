@@ -41,6 +41,13 @@ import { glyph, kindOf, padNow, KINDS } from './pads.js';
 import { createCleave } from './cleave.js';
 import { createGiant } from './giant.js';
 
+import { initTranslations } from './i18n.js';
+import { loadGraphics, nativePixelRatio, createFrameGate } from './graphics.js';
+import { createPlayerOptions } from './options.js';
+initTranslations();
+let graphics = loadGraphics();
+let applyGraphics = () => {};
+const playerOptions = createPlayerOptions(graphics, (next) => { graphics = next; applyGraphics(); });
 const q = new URLSearchParams(location.search);
 const capture = q.has('capture'), testing = q.has('patch-test');
 // ?dev: what is there for making the game, kept from players: the rule sets (a Rules page, the keys 5 to 0 and their name
@@ -76,7 +83,7 @@ addEventListener('error', failed);
 addEventListener('unhandledrejection', failed);
 
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
-renderer.setPixelRatio(capture ? 1 : Math.min(devicePixelRatio, 1.5));
+renderer.setPixelRatio(capture ? 1 : nativePixelRatio(devicePixelRatio));
 renderer.setSize(innerWidth, innerHeight);
 renderer.autoClear = false;
 // A browser with its hardware acceleration off draws on the processor: a frame takes seconds, and loading minutes.
@@ -90,7 +97,7 @@ renderer.autoClear = false;
     await new Promise(() => {});
   }
 }
-renderer.shadowMap.enabled = true;
+renderer.shadowMap.enabled = Boolean(graphics.shadows);
 renderer.shadowMap.type = THREE.PCFShadowMap;
 document.getElementById('view').appendChild(renderer.domElement);
 // Listened for from the start, not once loaded: the page may go fullscreen while the world is still being made.
@@ -107,7 +114,7 @@ addEventListener('resize', fitView);
 const scene = new THREE.Scene();
 lap('start');
 const air = createAir();
-const world = await createWorld({ air, renderer, scene, say, turn });
+const world = await createWorld({ air, renderer, scene, say, turn, graphics });
 const camera = new THREE.PerspectiveCamera(world.fov, innerWidth / innerHeight, 0.12, world.far);
 fitting.push(() => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
 // ?marks: a burnt patch and a frozen one by the start, to see that the ground takes what magic will write to it
@@ -142,7 +149,16 @@ if (staff) {
   staff.tip = (eye, out) => (third && me ? me.held.heart(out) : tip0(eye, out));
 }
 const input = new Input(renderer.domElement, { pads: !capture && !testing && !q.has('nopad') });
-const post = createPage(renderer);
+const post = createPage(renderer, graphics);
+applyGraphics = () => {
+  renderer.setPixelRatio(capture ? 1 : nativePixelRatio(devicePixelRatio));
+  renderer.shadowMap.enabled = Boolean(graphics.shadows);
+  world.setGraphics(graphics);
+  post.setGraphics(graphics);
+  fitView();
+  post.resize();
+};
+applyGraphics();
 // magic: what is seen of it in the air, the fire that spreads by itself, and the spells
 const fx = createFx(air);
 scene.add(fx.group);
@@ -426,7 +442,8 @@ function run() {
   const going = shown && (begun || titled) && !paused && !capture;
   // (stopped with a menu over it, sound goes on: the menu has sounds of its own, and the world is turned down under it)
   if (sound && !capture) { if (going || (menuUp && shown)) sound.wake(); else sound.sleep(); }
-  renderer.setAnimationLoop(going ? () => { if (innerWidth !== fitW || innerHeight !== fitH) fitView(); const now = performance.now(); tick((now - last) / 1000); last = now; } : null);
+  const frameGate = createFrameGate();
+  renderer.setAnimationLoop(going ? () => { const now = performance.now(); if (!frameGate(now)) return; if (innerWidth !== fitW || innerHeight !== fitH) fitView(); tick((now - last) / 1000); last = now; } : null);
 }
 fitView();
 loaded = true;
@@ -721,8 +738,8 @@ if (!capture) {
   requestAnimationFrame(padWatch);
   // (with a pad plugged in, they are told it can begin the game too)
   addEventListener('gamepadconnected', () => { if (!testing) begin.textContent = 'Click, or press any button, to begin'; });
-  // Patch may ask for less to be drawn on a PC that struggles: it lowers the pixel ratio the page sees, so the view is fitted again
-  window.patch?.addEventListener?.('qualitychange', () => { renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5)); fitView(); });
+  // This version always renders at 100% native resolution; no adaptive resolution.
+  playerOptions.onOpen = () => { input.touch?.clear(); document.exitPointerLock?.(); setPaused(true); };
   // ready: the bar is full, and they are asked to begin
   if (!testing) createTouchControls(input, {
     state: () => ({ begun, paused, menu: Boolean(menu?.shown) }),

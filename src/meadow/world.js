@@ -4,6 +4,7 @@
 //
 // It is small, and what is in it is put there by hand. Only the grass, the flowers and the far woods are scattered.
 import * as THREE from 'three';
+import { setVegetationCounts } from '../graphics.js';
 import { GARDENS, LANES, PADS, YARDS } from '../structures.js';
 import { noise, rng } from '../noise.js';
 import { ball, block, knead, put, roll, sstep } from '../shape.js';
@@ -93,7 +94,7 @@ const inside = (list, x, z) => Math.max(...list.map(([x0, z0, x1, z1]) => Math.m
 // What is under the meadow, going down: topsoil, earth, clay, stone.
 const EARTH = ['#3a2b20', '#80603f', '#b89060', '#6e5a48'].map((hex) => { const c = new THREE.Color(hex); return `vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`; });
 
-export async function createWorld({ air, scene, say, turn }) {
+export async function createWorld({ air, scene, say, turn, graphics }) {
   const U = air.uniforms, group = new THREE.Group(), R = rng(4242), any = (list) => list[Math.floor(R() * list.length)];
   const paint = createPaint(air), dabs = createDabs(paint.leaf, paint.leafDepth), solids = createSolids(paint.solid, paint.solidDepth);
   const colliders = [], crowns = [], tmp = new THREE.Color(), nrm = V(0, 1, 0);
@@ -461,11 +462,13 @@ export async function createWorld({ air, scene, say, turn }) {
   gl_FragColor = vec4(air(lit(cCol, cSun * (vFace > 0.5 ? 0.8 : 1.0), 1.0) + cCol * lamps(vWorld), vWorld), 1.0);`,
   });
   // grass in two rings, and the flowers
-  group.add(
+  const vegetation = [
     createGrass(air, { count: 300000, tile: 30, segs: 4, fade: [10, 15, 6, -100], size: [0.016, 0.42, 0.012], seed: 11 }),
     createGrass(air, { count: 420000, tile: 104, segs: 2, fade: [34, 52, 14, 9], size: [0.03, 0.46, 0.022], seed: 23 }),
     createFlowers(air, { count: 110000, tile: 84, fade: [32, 42, 8, -100], seed: 37 }),
-  );
+  ];
+  group.add(...vegetation);
+  setVegetationCounts(vegetation, graphics);
 
   // ============================================================================================================= water
   {
@@ -816,8 +819,8 @@ export async function createWorld({ air, scene, say, turn }) {
   const lamp = new THREE.DirectionalLight('#ffffff', Math.PI);
   lamp.position.copy(SUN).multiplyScalar(160).add(V(HOME[0], 0, HOME[1]));
   lamp.target.position.set(HOME[0], 0, HOME[1]);
-  lamp.castShadow = true;
-  lamp.shadow.mapSize.set(4096, 4096);
+  lamp.castShadow = Boolean(graphics.shadows);
+  lamp.shadow.mapSize.set(graphics.shadows || 512, graphics.shadows || 512);
   Object.assign(lamp.shadow.camera, { left: -84, right: 84, top: 84, bottom: -84, near: 20, far: 340 });
   lamp.shadow.camera.updateProjectionMatrix();
   lamp.shadow.bias = -0.0006;
@@ -828,6 +831,16 @@ export async function createWorld({ air, scene, say, turn }) {
   const [sx, sz] = WAY[0];
   Object.assign(world_, {
     ground, colliders, home: HOME, edge: EDGE, water: WATER, trees, paint,
+    setGraphics(config) {
+      setVegetationCounts(vegetation, config);
+      lamp.castShadow = Boolean(config.shadows);
+      const size = config.shadows || 512;
+      if (lamp.shadow.mapSize.x !== size) {
+        lamp.shadow.map?.dispose(); lamp.shadow.map = null;
+        lamp.shadow.mapPass?.dispose(); lamp.shadow.mapPass = null;
+        lamp.shadow.mapSize.set(size, size);
+      }
+    },
     /** The ground as it is walked on: frozen water bears a walker. */
     walk(x, z, y) { let g = ground(x, z); if (caps.length) { const t = capTop(x, z, y); if (t !== null && t > g && (y === undefined || t <= y + 0.75)) g = t; } if (g < WATER && state[(Math.floor((z - MAP.z0) / (MAP.size / STATE)) * STATE + Math.floor((x - MAP.x0) / (MAP.size / STATE))) * 4 + 1] > 110) g = WATER + 0.02; if (!dugAny || dugAt(x, z) > -0.2) for (const f of floors) if (x > f.x0 && x < f.x1 && z > f.z0 && z < f.z1 && f.y > g) g = f.y; return g; },
     /** The parts trees are grown in. */

@@ -5,7 +5,8 @@
   "scripts": {
     "build": "node build.mjs",
     "serve": "node tools/serve.mjs dist 5550",
-    "test:touch": "node tools/touch-check.mjs"
+    "test:touch": "node tools/touch-check.mjs",
+    "test:options": "node tools/options-check.mjs"
   },
   "dependencies": {
     "three": "0.186.1"

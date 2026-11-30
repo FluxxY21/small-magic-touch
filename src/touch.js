@@ -91,7 +91,10 @@ export function createTouchControls(input, { state, start, pause, reset, select,
     const s = state(), enabled = available();
     root.hidden = !s.begun || s.menu;
     root.classList.toggle('paused', s.paused);
-    root.querySelector('[data-action="pause"]').textContent = s.paused ? 'Resume' : 'Pause';
+    const pauseButton = root.querySelector('[data-action="pause"]');
+    if (pauseButton.dataset.paused !== String(s.paused)) {
+      pauseButton.textContent = s.paused ? 'Resume' : 'Pause'; pauseButton.dataset.paused = String(s.paused);
+    }
     if (!enabled) clear();
     requestAnimationFrame(sync);
   };
