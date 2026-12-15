@@ -1,40 +1,44 @@
-name: Publish touchscreen game
+name: Build Capacitor Android APK
+
 on:
   push:
-    branches: [main]
+    branches: [ main ]
   workflow_dispatch:
-permissions:
-  contents: read
-concurrency:
-  group: github-pages
-  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-node@v6
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
         with:
-          node-version: '24'
-          cache: npm
-      - run: npm ci
-      - run: npm run test:touch
-      - run: npm run test:options
-      - run: npm run build
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v4
+          node-version: '22'
+
+      - name: Setup JDK 21
+        uses: actions/setup-java@v4
         with:
-          path: dist
-  deploy:
-    needs: build
-    runs-on: ubuntu-latest
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - name: Deploy game
-        id: deployment
-        uses: actions/deploy-pages@v4
+          java-version: '21'
+          distribution: 'temurin'
+
+      - name: Install dependencies & sync Capacitor
+        run: |
+          npm install
+          npx cap sync android
+
+      - name: Build Debug APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SmallMagic-Debug-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
